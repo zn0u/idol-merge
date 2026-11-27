@@ -1,0 +1,20 @@
+{
+  "name": "idol-merge",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "IDOL MERGE — 手機瀏覽器休閒合成遊戲（HTML5 + Vite + Matter.js）",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "placeholders": "node scripts/generate-placeholders.mjs",
+    "test:physics": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "matter-js": "^0.20.0"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}

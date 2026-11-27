@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b0818" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="IDOL MERGE — 合成偶像的休閒物理遊戲" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>IDOL MERGE</title>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="hud">
+        <div class="hud__brand">
+          <span class="hud__spark" aria-hidden="true">✦</span>
+          <span class="hud__title">IDOL <em>MERGE</em></span>
+        </div>
+        <button id="restartBtn" class="hud__restart" type="button" aria-label="重新開始">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M20 11a8 8 0 1 0-2.5 6.4M20 5v6h-6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </header>
+
+      <section class="stats" aria-label="分數資訊">
+        <div class="stat">
+          <span class="stat__label">SCORE</span>
+          <strong class="stat__value" id="scoreValue">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat__label">BEST</span>
+          <strong class="stat__value stat__value--best" id="bestValue">0</strong>
+        </div>
+        <div class="next">
+          <span class="stat__label">NEXT</span>
+          <div class="next__avatar" id="nextAvatar">
+            <img id="nextImg" class="is-hidden" alt="下一個人物" draggable="false" />
+          </div>
+        </div>
+      </section>
+
+      <main class="board-wrap" id="boardWrap">
+        <canvas id="gameCanvas" aria-label="遊戲畫面"></canvas>
+        <div class="board-glow" aria-hidden="true"></div>
+        <div class="overlay" id="overlay" hidden></div>
+      </main>
+    </div>
+
+    <div class="rotate-hint" aria-hidden="true">
+      <div>
+        <span>⟳</span>
+        請將手機轉為直向遊玩
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
