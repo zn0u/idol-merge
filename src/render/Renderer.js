@@ -120,6 +120,28 @@ export class Renderer {
     g.fillRect(0, 0, W, DANGER.y);
     g.fillStyle = vignette;
     g.fillRect(0, 0, W, H);
+
+    // 左右內側陰影：讓容器有「凹下去」的立體感
+    const sideShade = 30;
+    const leftShade = g.createLinearGradient(0, 0, sideShade, 0);
+    leftShade.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+    leftShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = leftShade;
+    g.fillRect(0, 0, sideShade, H);
+
+    const rightShade = g.createLinearGradient(W, 0, W - sideShade, 0);
+    rightShade.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+    rightShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = rightShade;
+    g.fillRect(W - sideShade, 0, sideShade, H);
+
+    // 地板表面：一條亮線 + 下方微光，角色落地處看起來像真的地面
+    const floorTop = H - 2;
+    g.fillStyle = 'rgba(180, 165, 255, 0.16)';
+    g.fillRect(0, floorTop, W, 2);
+    g.fillStyle = 'rgba(180, 165, 255, 0.05)';
+    g.fillRect(0, floorTop - 12, W, 12);
+
     this.#drawFrame(g);
 
     this.bgCanvas = off;
@@ -219,7 +241,7 @@ export class Renderer {
       // 合成出來的角色從 0.55 倍彈出並略微過衝；一般投放則是柔和進場
       const scale = idol.fromMerge
         ? 0.55 + 0.45 * easeOutBack(t)
-        : 0.88 + 0.12 * easeOutBack(t);
+        : 0.82 + 0.18 * easeOutBack(t);
 
       const alpha = clamp(age / 90, 0, 1);
 
@@ -231,6 +253,17 @@ export class Renderer {
         level: idol.level,
         alpha,
       });
+
+      // 合成瞬間的白色閃光：只在前 130ms，一次 fill，成本極低
+      if (idol.fromMerge && age < 130) {
+        ctx.save();
+        ctx.globalAlpha = (1 - age / 130) * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(idol.position.x, idol.position.y, idol.displayRadius * scale, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 
@@ -339,13 +372,18 @@ export class Renderer {
 
     const img = this.assets.get(level);
     if (img) {
-      // 等比裁切填滿圓形（支援非正方形圖片）
+      // 等比裁切填滿圓形，並以「臉部中心」為錨點：
+      // 不直接置中，而是讓 (faceX, faceY) 這個點落在圓心，
+      // 這樣照片素材球體上呈現的就是臉，而不是胸口或背景。
       const iw = img.naturalWidth || img.width || 1;
       const ih = img.naturalHeight || img.height || 1;
-      const cover = Math.max((r * 2) / iw, (r * 2) / ih);
+      const fx = def.faceX ?? 0.5;
+      const fy = def.faceY ?? 0.5;
+      const zoom = def.faceZoom ?? 1;
+      const cover = Math.max((r * 2) / iw, (r * 2) / ih) * zoom;
       const dw = iw * cover;
       const dh = ih * cover;
-      ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
+      ctx.drawImage(img, x - fx * dw, y - fy * dh, dw, dh);
     } else {
       this.#drawFallbackFace(ctx, x, y, r, def);
     }

@@ -93,8 +93,8 @@ body {
 }
 
 .hud__restart {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -158,7 +158,7 @@ body {
 }
 
 .stat__value.is-bumped {
-  animation: score-bump 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  animation: score-bump 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 
 @keyframes score-bump {
@@ -166,8 +166,9 @@ body {
     transform: scale(1);
   }
   35% {
-    transform: scale(1.16);
-    color: #fff;
+    transform: scale(1.3);
+    color: #ffd166;
+    text-shadow: 0 0 14px rgba(255, 209, 102, 0.7);
   }
   100% {
     transform: scale(1);
@@ -189,10 +190,9 @@ body {
 
 .next__avatar {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  overflow: hidden;
   display: grid;
   place-items: center;
   background: radial-gradient(
@@ -207,16 +207,38 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--face-x, 50%) var(--face-y, 50%);
   display: block;
+  border-radius: 50%;
 }
 
 .next__avatar img.is-hidden {
   display: none;
 }
 
+/* 右下角的小等級徽章：有圖時也能一眼看出下一個是幾級 */
+.next__avatar::before {
+  content: attr(data-level);
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  background: var(--level-color, #8b5cf6);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  z-index: 2;
+}
+
 .next__avatar:not(.has-image)::after {
   content: attr(data-level);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -416,7 +438,7 @@ body {
 .result__item strong {
   display: block;
   margin-top: 4px;
-  font-size: 22px;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -502,8 +524,8 @@ body {
   }
 
   .next__avatar {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
   }
 
   .panel {

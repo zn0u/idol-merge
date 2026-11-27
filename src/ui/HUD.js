@@ -41,6 +41,9 @@ export class HUD {
     }
     this.nextAvatar.style.setProperty('--level-color', def.color);
     this.nextAvatar.style.setProperty('--level-accent', def.accent || def.color);
+    // 讓預覽縮圖也對準臉部，而非一律置中
+    this.nextAvatar.style.setProperty('--face-x', `${(def.faceX ?? 0.5) * 100}%`);
+    this.nextAvatar.style.setProperty('--face-y', `${(def.faceY ?? 0.5) * 100}%`);
     this.nextAvatar.dataset.level = String(def.level);
     this.nextAvatar.title = def.name;
     this.nextImg.src = imageUrlFor(def);
