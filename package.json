@@ -10,6 +10,8 @@
     "preview": "vite preview --host",
     "placeholders": "node scripts/generate-placeholders.mjs",
     "test:physics": "node scripts/physics-test.mjs",
+    "test:milestones": "node scripts/milestone-test.mjs",
+    "test": "npm run test:physics && npm run test:milestones",
     "test:legacy": "node scripts/smoke-test.mjs"
   },
   "dependencies": {

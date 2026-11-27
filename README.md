@@ -20,7 +20,7 @@ npm run placeholders  # 重新生成佔位圖
 推送到 `main` 分支後，GitHub Actions 會自動 build 並發佈：
 
 ```
-https://zn0u.github.io/jiwoo-merge/
+https://zn0u.github.io/idol-merge/
 ```
 
 ## 替換人物素材
@@ -46,6 +46,20 @@ https://zn0u.github.io/jiwoo-merge/
 - 移動滑鼠／手指瞄準，放開投放。
 - 相同等級碰撞 → 合成下一等級。
 - 角色堆過頂部紅色警戒線並停留 → 遊戲結束。
+
+## 里程碑 CG
+
+分數跨過門檻時，會全螢幕播放一張慶祝 CG，並**暫停遊戲**（點畫面或等 4.2 秒繼續）。
+
+- 門檻設定在 `src/config/gameConfig.js` 的 `MILESTONES`：
+  `413`（JIWOO 生日 4/13）、`4130`、`41300`、`413000`，其餘每 1000 分一次。
+- 標題、副標、配色、要用哪一級角色，都在 `src/config/milestones.js`。
+- 同一局每個里程碑只播一次；一次加很多分會依序補發。
+- SCORE 卡片底部的細光條是到下一里程碑的進度。
+
+**想換成自己的圖**：把圖片放到 `public/assets/cg/`，檔名對應設定裡的 `cg` 欄位
+（例如 `cg-413.png`、`cg-1000.png`）。沒有放圖也完全沒問題——會自動用該等級的
+角色圖做成發光的大頭貼 CG。
 
 ## 物理與合成設計
 
@@ -90,7 +104,13 @@ https://zn0u.github.io/jiwoo-merge/
 
 ## 測試
 
-`npm run test:physics` 會模擬 Game 的固定步長迴圈，涵蓋：
+```bash
+npm test               # 物理 + 里程碑（114 項斷言，不需瀏覽器）
+npm run test:physics   # 物理 / 合成 14 組情境、66 項斷言
+npm run test:milestones # 里程碑門檻、跨越判定、進度條，48 項斷言
+```
+
+物理測試模擬 Game 的固定步長迴圈，涵蓋：
 
 1. 自然重力與落地　　2. 基本合成　　3. 三個同級不重複合成　　4. 連鎖合成
 5. 最高級不合成　　6. 合成位置夾在容器內　　7. 高速穿地／穿牆防護

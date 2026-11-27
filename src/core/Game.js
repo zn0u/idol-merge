@@ -6,6 +6,7 @@ import { Renderer } from '../render/Renderer.js';
 import { Idol } from '../entities/Idol.js';
 import { WORLD, PHYSICS, DROP } from '../config/gameConfig.js';
 import { idolByLevel, randomSpawnLevel } from '../config/idols.js';
+import { milestoneProgress, milestonesInRange } from '../config/milestones.js';
 import { clamp, now } from '../utils/math.js';
 
 /**
@@ -18,12 +19,13 @@ import { clamp, now } from '../utils/math.js';
  *   - 分數 / HUD 每幀最多更新一次（不在每個合成事件裡寫 DOM）
  */
 export class Game {
-  constructor({ canvas, assets, effects, hud, overlay, scoreStore }) {
+  constructor({ canvas, assets, effects, hud, overlay, milestone, scoreStore }) {
     this.canvas = canvas;
     this.assets = assets;
     this.effects = effects;
     this.hud = hud;
     this.overlay = overlay;
+    this.milestone = milestone;
     this.scoreStore = scoreStore;
 
     this.physics = new PhysicsWorld();
@@ -40,7 +42,7 @@ export class Game {
     this.input = new InputController(canvas, {
       onMove: (x) => this.#onMove(x),
       onDrop: () => this.#drop(),
-      canDrop: () => this.state === 'playing',
+      canDrop: () => this.state === 'playing' && !this.paused,
     });
 
     this.idols = [];
@@ -55,6 +57,13 @@ export class Game {
     this.dangerPressure = 0;
     this.state = 'ready';
 
+    /** 播放里程碑 CG 時暫停物理與輸入 */
+    this.paused = false;
+    this.milestoneQueue = [];
+    this.firedMilestones = new Set();
+    this.combo = 0;
+    this.lastMergeAt = -Infinity;
+
     this._last = 0;
     this._acc = 0;
     this._raf = 0;
@@ -63,6 +72,8 @@ export class Game {
     this.hud.setScore(0, { bump: false });
     this.hud.setBest(this.best);
     this.hud.setNext(idolByLevel(this.nextLevel));
+    this.hud.setCombo(0);
+    this.hud.setMilestoneProgress(milestoneProgress(0));
 
     // 開始畫面也要持續繪製，否則視窗尺寸變化時畫布會變成空白
     this._last = now();
@@ -88,12 +99,22 @@ export class Game {
     this.lastDropAt = -Infinity;
     this.dangerPressure = 0;
 
+    // 清掉上一局的里程碑狀態
+    this.paused = false;
+    this.milestoneQueue.length = 0;
+    this.firedMilestones.clear();
+    this.combo = 0;
+    this.lastMergeAt = -Infinity;
+    this.milestone?.hide();
+
     this.state = 'playing';
     this.input.setEnabled(true);
 
     this.hud.setScore(0, { bump: false });
     this.hud.setBest(this.best);
     this.hud.setNext(idolByLevel(this.nextLevel));
+    this.hud.setCombo(0);
+    this.hud.setMilestoneProgress(milestoneProgress(0));
     this.overlay.hide();
 
     this._last = now();
@@ -103,13 +124,13 @@ export class Game {
   }
 
   #onMove(x) {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.paused) return;
     const r = idolByLevel(this.heldLevel).radius;
     this.heldX = clamp(x, r + DROP.edgePadding, WORLD.width - r - DROP.edgePadding);
   }
 
   #drop() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.paused) return;
     const t = now();
     if (t - this.lastDropAt < DROP.cooldownMs) return;
     this.lastDropAt = t;
@@ -132,10 +153,49 @@ export class Game {
     this.idols.push(merged);
     this.score += merged.def.mergePoints;
 
-    // 特效可以有，但 HUD 留到幀尾統一更新，避免連鎖合成時連續觸發 DOM 重排
+    // 連擊：短時間內連續合成會累加
+    const t = now();
+    this.combo = t - this.lastMergeAt < 900 ? this.combo + 1 : 1;
+    this.lastMergeAt = t;
+    this.hud.setCombo(this.combo);
+
+    // 特效可以有，但 HUD 分數留到幀尾統一更新，避免連鎖合成時連續觸發 DOM 重排
     const { x, y } = merged.position;
     this.effects.burst(x, y, merged.def.color, merged.displayRadius);
     this.effects.popup(x, y - merged.displayRadius - 10, `+${merged.def.mergePoints}`, '#ffd166');
+  }
+
+  /** 把這次分數變化跨過的里程碑排進佇列（同一局每個只播放一次） */
+  #queueMilestones(from, to) {
+    const hits = milestonesInRange(from, to);
+    for (let i = 0; i < hits.length; i += 1) {
+      const m = hits[i];
+      if (this.firedMilestones.has(m.score)) continue;
+      this.firedMilestones.add(m.score);
+      this.milestoneQueue.push(m);
+    }
+  }
+
+  #showNextMilestone() {
+    if (!this.milestone || this.milestoneQueue.length === 0) return;
+    const m = this.milestoneQueue.shift();
+
+    this.paused = true;
+    this.input.setEnabled(false);
+    this.combo = 0;
+    this.hud.setCombo(0);
+    this.milestone.show(m, { score: this.score, best: this.best });
+  }
+
+  /** 由 MilestoneOverlay 在關閉動畫結束後呼叫 */
+  resumeFromMilestone() {
+    if (this.state !== 'playing') return;
+    this.paused = false;
+    this.input.setEnabled(true);
+    // 避免暫停期間累積的 dt 在恢復瞬間一次補上
+    this._last = now();
+    this._acc = 0;
+    if (this.milestoneQueue.length > 0) this.#showNextMilestone();
   }
 
   /** 就地移除已合成的角色，避免每幀配置新陣列 */
@@ -157,7 +217,7 @@ export class Game {
     const dt = Math.min(50, Math.max(0, t - this._last));
     this._last = t;
 
-    if (this.state === 'playing') {
+    if (this.state === 'playing' && !this.paused) {
       this._acc += dt;
 
       let steps = 0;
@@ -173,13 +233,22 @@ export class Game {
 
       this.#compact();
 
+      // 連擊計時器：超過 1.2 秒沒有新合成就收起
+      if (this.combo > 0 && t - this.lastMergeAt > 1200) {
+        this.combo = 0;
+        this.hud.setCombo(0);
+      }
+
       if (this.score !== this.shownScore) {
+        const prev = this.shownScore;
         this.shownScore = this.score;
         this.hud.setScore(this.score);
+        this.hud.setMilestoneProgress(milestoneProgress(this.score));
         if (this.score > this.best) {
           this.best = this.score;
           this.hud.setBest(this.best);
         }
+        this.#queueMilestones(prev, this.score);
       }
 
       if (this.gameOverDetector.update(this.idols, dt, t)) {
@@ -187,13 +256,18 @@ export class Game {
       } else {
         this.#updateDangerPressure();
       }
+
+      // 遊戲仍在進行才播放里程碑（同一幀結束遊戲時以結束為優先）
+      if (this.state === 'playing' && !this.paused && this.milestoneQueue.length > 0) {
+        this.#showNextMilestone();
+      }
     }
 
     this.effects.update(dt);
 
     // 只有「畫面真的會變」時才重繪：
-    // 開始 / 結束畫面是靜止的，沒必要每幀重畫整張畫布（省手機電量與 GPU）
-    const animating = this.state === 'playing' || this.effects.isActive();
+    // 開始 / 結束畫面、CG 播放期間都是靜止的，沒必要每幀重畫整張畫布
+    const animating = (this.state === 'playing' && !this.paused) || this.effects.isActive();
     if (animating || this.renderer.dirty) {
       this.#render(t);
     }

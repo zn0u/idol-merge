@@ -72,3 +72,37 @@ export const SCORE = {
 export const STORAGE_KEY = 'jiwoo-merge:best';
 /** 舊名稱的最高分紀錄，讀取時一併參考 */
 export const LEGACY_STORAGE_KEYS = ['idol-merge:best'];
+
+/**
+ * 里程碑 CG：分數到達這些數字時，畫面會出現慶祝特效。
+ *  - special：特殊數字（4/13 是 JIWOO 生日）
+ *  - roundStep / roundStart / roundEnd：每 1000 分慶祝一次
+ */
+export const MILESTONES = {
+  special: [
+    { value: 413, label: 'JIWOO 生日 ♡' },
+    { value: 4130, label: 'JIWOO DAY ×10' },
+    { value: 41300, label: 'JIWOO DAY ×100' },
+    { value: 413000, label: 'JIWOO DAY ×1000' },
+  ],
+  roundStep: 1000,
+  roundStart: 1000,
+  roundEnd: 1000000,
+};
+
+/**
+ * 建立排序好的里程碑清單（特殊數字優先，其他補上每 1000 的整數）
+ * @returns {{value:number, label:string, color:string}[]}
+ */
+export function buildMilestones() {
+  const byValue = new Map();
+  for (const s of MILESTONES.special) {
+    byValue.set(s.value, { value: s.value, label: s.label, color: '#ff7ac6' });
+  }
+  for (let v = MILESTONES.roundStart; v <= MILESTONES.roundEnd; v += MILESTONES.roundStep) {
+    if (!byValue.has(v)) {
+      byValue.set(v, { value: v, label: '達成里程碑！', color: '#ffd166' });
+    }
+  }
+  return [...byValue.values()].sort((a, b) => a.value - b.value);
+}

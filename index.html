@@ -35,9 +35,13 @@
       </header>
 
       <section class="stats" aria-label="分數資訊">
-        <div class="stat">
+        <div class="stat" id="milestoneTrack">
           <span class="stat__label">SCORE</span>
+          <span class="stat__next" id="milestoneNext" aria-hidden="true"></span>
           <strong class="stat__value" id="scoreValue">0</strong>
+          <span class="stat__track" aria-hidden="true">
+            <i class="stat__fill" id="milestoneBar"></i>
+          </span>
         </div>
         <div class="stat">
           <span class="stat__label">BEST</span>
@@ -54,9 +58,15 @@
       <main class="board-wrap" id="boardWrap">
         <canvas id="gameCanvas" aria-label="遊戲畫面"></canvas>
         <div class="board-glow" aria-hidden="true"></div>
+        <div class="combo" id="comboBadge" hidden aria-hidden="true">
+          <span class="combo__n" id="comboValue">2</span>
+          <span class="combo__label">COMBO</span>
+        </div>
         <div class="overlay" id="overlay" hidden></div>
       </main>
     </div>
+
+    <div class="milestone" id="milestone" hidden></div>
 
     <div class="rotate-hint" aria-hidden="true">
       <div>
