@@ -1,15 +1,16 @@
 {
-  "name": "idol-merge",
+  "name": "jiwoo-merge",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "IDOL MERGE — 手機瀏覽器休閒合成遊戲（HTML5 + Vite + Matter.js）",
+  "description": "合成大 JIWOO — 手機瀏覽器休閒合成遊戲（HTML5 + Vite + Matter.js）",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
     "placeholders": "node scripts/generate-placeholders.mjs",
-    "test:physics": "node scripts/smoke-test.mjs"
+    "test:physics": "node scripts/physics-test.mjs",
+    "test:legacy": "node scripts/smoke-test.mjs"
   },
   "dependencies": {
     "matter-js": "^0.20.0"

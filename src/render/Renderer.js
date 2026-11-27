@@ -1,5 +1,10 @@
 import { WORLD, DANGER, DROP } from '../config/gameConfig.js';
+import { idolByLevel } from '../config/idols.js';
 import { clamp, easeOutBack, TAU } from '../utils/math.js';
+
+/** 精靈畫布半徑 = 角色半徑 * EXTENT_RATIO（留給外圈描邊） */
+const EXTENT_RATIO = 1.14;
+const MAX_SPRITE_SIZE = 512;
 
 function roundRectPath(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -18,8 +23,12 @@ function roundRectPath(ctx, x, y, w, h, r) {
 
 /**
  * Canvas 渲染器
- * 世界座標固定 400x720，透過 canvas 的 backing store 比例縮放，
- * 因此視窗 / 手機工具列改變時只影響畫布尺寸，不影響物理與遊戲狀態。
+ * ---------------------------------------------------------------
+ * 世界座標固定 400x720，透過 canvas 的 backing store 比例縮放。
+ *
+ * 效能：每個等級的角色外觀（圓形裁切、漸層光澤、外圈）只「畫一次」，
+ * 存成離屏精靈；之後每一幀只是 drawImage，手機上可大幅降低開銷。
+ * 陰影也預先做成柔邊貼圖，避免每幀建立徑向漸層。
  */
 export class Renderer {
   constructor(canvas, assets) {
@@ -27,6 +36,14 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.assets = assets;
     this.gradients = null;
+    this.dangerWash = null;
+    this.bgCanvas = null;
+    /** 需要重畫一次（尺寸改變 / 首帧） */
+    this.dirty = true;
+    this.spriteCache = new Map();
+    this.shadowSprite = null;
+    this.renderScale = 2;
+    this._spriteScale = 0;
 
     this.resize = this.resize.bind(this);
     this.observer = new ResizeObserver(this.resize);
@@ -50,7 +67,8 @@ export class Renderer {
     const cssW = Math.max(1, Math.round(WORLD.width * scale));
     const cssH = Math.max(1, Math.round(WORLD.height * scale));
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    // 上限 2 倍：3x 螢幕上的差異肉眼幾乎看不出來，但像素量少一半
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const bw = Math.max(1, Math.round(cssW * dpr));
     const bh = Math.max(1, Math.round(cssH * dpr));
 
@@ -60,10 +78,54 @@ export class Renderer {
       this.canvas.width = bw;
       this.canvas.height = bh;
     }
+
+    this.renderScale = bw / WORLD.width;
+    // 裝置像素比或視窗大幅變動時重建精靈，避免模糊
+    if (Math.abs(this.renderScale - this._spriteScale) > 0.15) {
+      this._spriteScale = this.renderScale;
+      this.spriteCache.clear();
+    }
+
+    this.#buildBackground();
+    this.dirty = true;
   }
 
-  #ensureGradients(ctx) {
-    if (this.gradients) return;
+  /**
+   * 把所有「不會動」的背景（漸層、暗角、外框）預先合成成一張離屏圖。
+   * 每一幀從 5 次全畫布漸層填色，降成 1 次 drawImage。
+   */
+  #buildBackground() {
+    const { width, height } = this.canvas;
+    if (!width || !height) return;
+
+    const off = document.createElement('canvas');
+    off.width = width;
+    off.height = height;
+    const g = off.getContext('2d');
+    g.setTransform(width / WORLD.width, 0, 0, height / WORLD.height, 0, 0);
+
+    this.#buildGradients(g);
+
+    const W = WORLD.width;
+    const H = WORLD.height;
+    const { bg, floorGlow, spot, dropZone, vignette } = this.gradients;
+
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = spot;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = floorGlow;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = dropZone;
+    g.fillRect(0, 0, W, DANGER.y);
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, W, H);
+    this.#drawFrame(g);
+
+    this.bgCanvas = off;
+  }
+
+  #buildGradients(ctx) {
     const W = WORLD.width;
     const H = WORLD.height;
 
@@ -85,15 +147,21 @@ export class Renderer {
     dropZone.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
     dropZone.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
-    const dangerWash = ctx.createLinearGradient(0, DANGER.y, 0, DANGER.y + 70);
-    dangerWash.addColorStop(0, 'rgba(255, 74, 110, 0.5)');
-    dangerWash.addColorStop(1, 'rgba(255, 74, 110, 0)');
-
     const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.78);
     vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
     vignette.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
 
-    this.gradients = { bg, floorGlow, spot, dropZone, dangerWash, vignette };
+    this.gradients = { bg, floorGlow, spot, dropZone, vignette };
+  }
+
+  /** 警戒線的紅色漸層建立於主 context（漸層物件不跨 canvas 共用） */
+  #dangerWashGradient(ctx) {
+    if (this.dangerWash) return this.dangerWash;
+    const g = ctx.createLinearGradient(0, DANGER.y, 0, DANGER.y + 70);
+    g.addColorStop(0, 'rgba(255, 74, 110, 0.5)');
+    g.addColorStop(1, 'rgba(255, 74, 110, 0)');
+    this.dangerWash = g;
+    return g;
   }
 
   render(state) {
@@ -101,32 +169,18 @@ export class Renderer {
     const { width, height } = this.canvas;
     if (!width || !height) return;
 
-    ctx.setTransform(width / WORLD.width, 0, 0, height / WORLD.height, 0, 0);
-    this.#ensureGradients(ctx);
+    // 靜態背景：一次 1:1 貼圖（取代 5 次全畫布漸層填色）
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.bgCanvas) ctx.drawImage(this.bgCanvas, 0, 0);
 
-    this.#drawBackdrop(ctx);
-    this.#drawDropZone(ctx);
+    ctx.setTransform(width / WORLD.width, 0, 0, height / WORLD.height, 0, 0);
+
     this.#drawDangerLine(ctx, state);
     this.#drawIdols(ctx, state);
     this.#drawHeld(ctx, state);
     state.effects.render(ctx);
-    this.#drawVignette(ctx);
-    this.#drawFrame(ctx);
-  }
 
-  #drawBackdrop(ctx) {
-    const { bg, floorGlow, spot } = this.gradients;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    ctx.fillStyle = floorGlow;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  }
-
-  #drawDropZone(ctx) {
-    ctx.fillStyle = this.gradients.dropZone;
-    ctx.fillRect(0, 0, WORLD.width, DANGER.y);
+    this.dirty = false;
   }
 
   #drawDangerLine(ctx, state) {
@@ -137,7 +191,7 @@ export class Renderer {
     if (pressure > 0.05) {
       ctx.save();
       ctx.globalAlpha = pressure * (0.55 + pulse * 0.45);
-      ctx.fillStyle = this.gradients.dangerWash;
+      ctx.fillStyle = this.#dangerWashGradient(ctx);
       ctx.fillRect(0, y, WORLD.width, 70);
       ctx.restore();
     }
@@ -155,7 +209,8 @@ export class Renderer {
   }
 
   #drawIdols(ctx, state) {
-    for (const idol of state.idols) {
+    for (let i = 0; i < state.idols.length; i += 1) {
+      const idol = state.idols[i];
       if (!idol.isActive()) continue;
 
       const age = Math.max(0, state.now - idol.createdAt);
@@ -210,19 +265,68 @@ export class Renderer {
     this.#drawAvatar(ctx, { x, y, r, def, level: def.level, alpha: 1 });
   }
 
+  /** 取得（或建立）某個等級的離屏精靈 */
+  #spriteFor(level) {
+    let sprite = this.spriteCache.get(level);
+    if (sprite) return sprite;
+
+    const def = idolByLevel(level);
+    const baseR = def.displayRadius ?? def.radius;
+    const half = baseR * EXTENT_RATIO;
+
+    const pxPerWorld = clamp(this.renderScale || 2, 1.5, 4) * 1.2;
+    const size = Math.round(clamp(half * 2 * pxPerWorld, 48, MAX_SPRITE_SIZE));
+    const scale = size / (half * 2);
+
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const g = off.getContext('2d');
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    this.#paintAvatar(g, half, half, baseR, def, level);
+
+    sprite = off;
+    this.spriteCache.set(level, sprite);
+    return sprite;
+  }
+
+  /** 預先做好的柔邊圓形陰影貼圖 */
+  #shadowFor() {
+    if (this.shadowSprite) return this.shadowSprite;
+    const S = 128;
+    const off = document.createElement('canvas');
+    off.width = S;
+    off.height = S;
+    const g = off.getContext('2d');
+    const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grd.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+    grd.addColorStop(0.5, 'rgba(0, 0, 0, 0.3)');
+    grd.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, S, S);
+    this.shadowSprite = off;
+    return off;
+  }
+
   #drawAvatar(ctx, { x, y, r, def, level, alpha = 1 }) {
     if (r <= 0) return;
+
+    // 柔和接地陰影（貼圖拉伸，不做漸層）
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.drawImage(this.#shadowFor(), x - r * 1.05, y + r * 0.12, r * 2.1, r * 0.92);
+    ctx.restore();
+
+    const e = r * EXTENT_RATIO;
     ctx.save();
     ctx.globalAlpha = alpha;
+    ctx.drawImage(this.#spriteFor(level), x - e, y - e, e * 2, e * 2);
+    ctx.restore();
+  }
 
-    // 柔和陰影
-    const shadow = ctx.createRadialGradient(x, y + r * 0.22, r * 0.15, x, y + r * 0.22, r * 1.08);
-    shadow.addColorStop(0, 'rgba(0, 0, 0, 0.38)');
-    shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shadow;
-    ctx.beginPath();
-    ctx.arc(x, y + r * 0.22, r * 1.08, 0, TAU);
-    ctx.fill();
+  /** 把一個角色的完整外觀畫到指定 context（僅在建立精靈時呼叫） */
+  #paintAvatar(ctx, x, y, r, def, level) {
+    if (r <= 0) return;
 
     // 圓形底 + 圖片
     ctx.save();
@@ -275,8 +379,6 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.lineWidth = Math.max(0.8, r * 0.03);
     ctx.stroke();
-
-    ctx.restore();
   }
 
   #drawFallbackFace(ctx, x, y, r, def) {
@@ -311,11 +413,6 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(x, y + r * 0.08, r * 0.26, Math.PI * 0.18, Math.PI * 0.82);
     ctx.stroke();
-  }
-
-  #drawVignette(ctx) {
-    ctx.fillStyle = this.gradients.vignette;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
   }
 
   #drawFrame(ctx) {

@@ -1,4 +1,4 @@
-import { STORAGE_KEY } from '../config/gameConfig.js';
+import { STORAGE_KEY, LEGACY_STORAGE_KEYS } from '../config/gameConfig.js';
 
 /** 最高分保存（localStorage 不可用時退回記憶體） */
 export class ScoreStore {
@@ -23,8 +23,14 @@ export class ScoreStore {
   load() {
     if (!this.available) return this.memoryBest;
     try {
-      const raw = window.localStorage.getItem(this.key);
-      const value = Number.parseInt(raw ?? '0', 10);
+      let value = Number.parseInt(window.localStorage.getItem(this.key) ?? '0', 10);
+      if (!Number.isFinite(value) || value <= 0) {
+        // 沒有新紀錄時，沿用舊名稱的分數，玩家換版不會「掉分」
+        for (const legacy of LEGACY_STORAGE_KEYS) {
+          const legacyValue = Number.parseInt(window.localStorage.getItem(legacy) ?? '0', 10);
+          if (Number.isFinite(legacyValue) && legacyValue > value) value = legacyValue;
+        }
+      }
       return Number.isFinite(value) && value > 0 ? value : 0;
     } catch {
       return 0;

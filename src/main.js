@@ -34,9 +34,9 @@ async function bootstrap() {
     $('restartBtn').addEventListener('click', () => game.start());
 
     // 開發用：方便在 console 檢查狀態
-    window.__idolMerge = { game, assets };
+    window.__jiwoo = { game, assets };
   } catch (err) {
-    console.error('[IDOL MERGE] 啟動失敗', err);
+    console.error('[JIWOO] 啟動失敗', err);
     overlay.showError(err?.message ?? String(err));
   }
 }

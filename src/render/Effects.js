@@ -130,6 +130,11 @@ export class Effects {
     this.rings.length = 0;
     this.popups.length = 0;
   }
+
+  /** 是否還有特效在播放（沒有時可以整幀跳過重繪） */
+  isActive() {
+    return this.particles.length > 0 || this.rings.length > 0 || this.popups.length > 0;
+  }
 }
 
 function hexToRgba(hex, alpha) {

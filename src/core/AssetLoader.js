@@ -42,7 +42,7 @@ export class AssetLoader {
 
     if (this.missing.length > 0) {
       console.warn(
-        `[IDOL MERGE] 有 ${this.missing.length} 張素材未載入，已使用替代圖形：\n` +
+        `[合成大 JIWOO] 有 ${this.missing.length} 張素材未載入，已使用替代圖形：\n` +
           this.missing.map((d) => `  - ${imageUrlFor(d)}`).join('\n'),
       );
     }

@@ -34,8 +34,8 @@ export class Overlay {
     this.#show(`
       <div class="panel panel--start" role="dialog" aria-label="開始遊戲">
         <p class="panel__kicker">STAGE 01</p>
-        <h1 class="panel__brand">IDOL<em>MERGE</em></h1>
-        <p class="panel__desc">把相同的偶像撞在一起，<br />合成更閃耀的舞台之星。</p>
+        <h1 class="panel__brand">合成大<em>JIWOO</em></h1>
+        <p class="panel__desc">把相同的角色疊在一起，<br />合成更大、更閃耀的 JIWOO。</p>
         <ul class="rules">
           <li><span>1</span>左右移動，放開投放</li>
           <li><span>2</span>相同角色相撞即合成</li>
@@ -61,7 +61,7 @@ export class Overlay {
             <strong>${Number(best).toLocaleString('en-US')}</strong>
           </div>
         </div>
-        ${isNewBest ? '<p class="badge">✦ 新紀錄 ✦</p>' : '<p class="panel__hint">再挑戰一次，合成更高等級的偶像。</p>'}
+        ${isNewBest ? '<p class="badge">✦ 新紀錄 ✦</p>' : '<p class="panel__hint">再挑戰一次，合成更高等級的 JIWOO。</p>'}
         <button class="btn btn--primary" type="button" data-action="restart">再玩一次</button>
       </div>
     `);

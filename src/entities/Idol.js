@@ -8,6 +8,9 @@ let nextId = 1;
 /**
  * 一個角色 = 定義資料 + 一個 Matter.js 圓形剛體。
  * 這裡不碰 DOM，方便在 Node 中做物理 / 合成邏輯測試。
+ *
+ * 重要：物理半徑（body.circleRadius）與顯示半徑（displayRadius）分開，
+ * 預設兩者相同，確保看到的大小就是碰撞的大小。
  */
 export class Idol {
   constructor(level, x, y, { fromMerge = false } = {}) {
@@ -33,7 +36,7 @@ export class Idol {
       frictionStatic: PHYSICS.frictionStatic,
       frictionAir: PHYSICS.frictionAir,
       density: PHYSICS.density,
-      slop: 0.02,
+      slop: PHYSICS.slop,
     });
 
     // 透過 plugin 反向取得實體，避免每幀掃描陣列

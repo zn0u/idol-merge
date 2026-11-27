@@ -2,7 +2,13 @@ import { DANGER } from '../config/gameConfig.js';
 
 /**
  * 遊戲結束判定
- * 角色「停在」警戒線上方持續超過 graceMs 才結束，避免下落過程中誤判。
+ * ---------------------------------------------------------------
+ * 只有同時滿足以下條件才會累計「危險時間」：
+ *   1. 角色頂端超過警戒線
+ *   2. 角色幾乎靜止（不是正在下落或彈跳）
+ *   3. 角色已存在一段時間（剛投放 / 剛合成的不算）
+ * 連續停留超過 graceMs 才判負；一旦離開警戒區或開始移動，
+ * 計時器會快速回落，所以短暫碰撞、彈跳都不會誤觸發。
  */
 export class GameOverDetector {
   constructor({
@@ -32,24 +38,24 @@ export class GameOverDetector {
   update(idols, dt, now) {
     let gameOver = false;
 
-    for (const idol of idols) {
+    for (let i = 0; i < idols.length; i += 1) {
+      const idol = idols[i];
       if (!idol.isActive()) continue;
 
-      const aboveLine = idol.body.bounds.min.y < this.lineY;
+      const body = idol.body;
+      const aboveLine = body.bounds.min.y < this.lineY;
       // body.speed 並非 Matter.js 保證存在的屬性，直接由速度向量計算較穩健
-      const speed = Math.hypot(idol.body.velocity.x, idol.body.velocity.y);
+      const speed = Math.hypot(body.velocity.x, body.velocity.y);
       const isResting = speed < this.maxSpeed;
-      const oldEnough = now - idol.createdAt > this.minAgeMs;
+      const oldEnough = now - idol.createdAt >= this.minAgeMs;
 
       if (aboveLine && isResting && oldEnough) {
-        idol.overLineMs += dt;
+        idol.overLineMs = Math.min(this.graceMs, idol.overLineMs + dt);
       } else if (idol.overLineMs > 0) {
         idol.overLineMs = Math.max(0, idol.overLineMs - dt * this.decayRate);
       }
 
-      if (idol.overLineMs >= this.graceMs) {
-        gameOver = true;
-      }
+      if (idol.overLineMs >= this.graceMs) gameOver = true;
     }
 
     return gameOver;
