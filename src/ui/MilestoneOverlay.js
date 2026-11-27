@@ -174,16 +174,27 @@ export class MilestoneOverlay {
       return;
     }
 
-    const probe = new Image();
-    probe.decoding = 'async';
-    probe.onload = () => {
-      this.cgCache.set(milestone.score, probe);
-      if (this.current === milestone) this.#revealCustomCg(full, probe);
-    };
-    probe.onerror = () => {
-      this.cgCache.set(milestone.score, null);
-    };
-    probe.src = url;
+    // 先用 HEAD 確認檔案存在，避免缺圖時在 console 留下 404 紅字
+    fetch(url, { method: 'HEAD', cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) {
+          this.cgCache.set(milestone.score, null);
+          return;
+        }
+        const probe = new Image();
+        probe.decoding = 'async';
+        probe.onload = () => {
+          this.cgCache.set(milestone.score, probe);
+          if (this.current === milestone) this.#revealCustomCg(full, probe);
+        };
+        probe.onerror = () => {
+          this.cgCache.set(milestone.score, null);
+        };
+        probe.src = url;
+      })
+      .catch(() => {
+        this.cgCache.set(milestone.score, null);
+      });
   }
 
   #revealCustomCg(full, img) {
