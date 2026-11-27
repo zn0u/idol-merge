@@ -68,6 +68,16 @@ export class Game {
     this._acc = 0;
     this._raf = 0;
 
+    // 打破紀錄當下就會 save；頁面被切到背景 / 關閉前再存一次，
+    // 避免手機瀏覽器在遊戲中把頁面殺掉造成最高分遺失
+    this._saveBestNow = () => {
+      if (this.best > 0) this.scoreStore.save(this.best);
+    };
+    window.addEventListener('pagehide', this._saveBestNow);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this._saveBestNow();
+    });
+
     this.input.setEnabled(false);
     this.hud.setScore(0, { bump: false });
     this.hud.setBest(this.best);
@@ -247,6 +257,8 @@ export class Game {
         if (this.score > this.best) {
           this.best = this.score;
           this.hud.setBest(this.best);
+          // 立刻寫進 storage，而不是等遊戲結束才存
+          this.scoreStore.save(this.best);
         }
         this.#queueMilestones(prev, this.score);
       }
